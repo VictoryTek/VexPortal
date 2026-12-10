@@ -9,10 +9,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels the older run; runs on main always finish.
+# A newer push to a pull request cancels the older run. Every other run gets its own group,
+# because GitHub drops queued runs in a shared group even without cancel-in-progress.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   preflight:
@@ -30,7 +31,7 @@ jobs:
       # Caches compiled crates only: the toolchain and GTK come from cache.nixos.org.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Run cargo and rustc from the flake dev shell, not the runner's rustup.
+          # Key the cache on the flake dev shell's cargo and rustc.
           cmd-format: nix develop -c {0}
           key: ${{ hashFiles('flake.lock') }}
           cache-bin: "false"
