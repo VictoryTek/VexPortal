@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# CI-aligned preflight gate for VexPortal.
+# Preflight gate for VexPortal, run locally and by CI (.github/workflows/ci.yml).
 #
-# There is no upstream .github/ CI workflow to mirror, so this script is built
-# directly from CLAUDE.md's Phase 3 project-specific build validation steps.
 # Every command runs through `nix develop -c ...` so GTK4/libadwaita/glib are
-# on PKG_CONFIG_PATH — never bare `cargo`, never `nix shell` (see CLAUDE.md
-# FORBIDDEN COMMANDS).
+# on PKG_CONFIG_PATH — never bare `cargo`, never `nix shell` (see "Forbidden
+# commands" in AGENTS.md).
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
