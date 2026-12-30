@@ -92,7 +92,8 @@ async fn run(
                 connection,
                 job_id,
                 STREAM_STDERR,
-                &format!("VexPortal could not start `just`: {e}"),
+                // Red by escape code: the GUI shows stderr as ordinary text.
+                &format!("\x1b[31mVexPortal could not start `just`: {e}\x1b[0m"),
             )
             .await;
             return -1;

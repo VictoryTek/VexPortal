@@ -20,9 +20,6 @@ const MAX_LINES: i32 = 5000;
 /// How long output for an unknown job id is kept waiting for its `Started`.
 const ORPHAN_TTL: Duration = Duration::from_secs(60);
 
-/// Matches `executor::STREAM_STDERR` in the daemon.
-pub const STDERR: u32 = 1;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobState {
     /// Sent to the daemon, waiting for polkit and a job id.
@@ -138,13 +135,12 @@ impl Job {
                 if crate::dbus_client::is_declined(message) {
                     self.set_state(JobState::Declined);
                 } else {
-                    self.append(message, Some("stderr"));
+                    self.append(message, Some("error"));
                     self.set_state(JobState::NotStarted(message.clone()));
                 }
             }
-            Event::Output { stream, line, .. } => {
-                self.append(line, (*stream == STDERR).then_some("stderr"));
-            }
+            // stderr is not marked out: nix and just report ordinary progress there.
+            Event::Output { line, .. } => self.append(line, None),
             Event::Finished { exit_code, .. } => self.set_state(JobState::Finished(*exit_code)),
         }
     }
@@ -272,11 +268,11 @@ impl<T: Clone> Router<T> {
 fn register_tags(buffer: &gtk::TextBuffer) {
     let table = buffer.tag_table();
 
-    let stderr = gtk::TextTag::builder()
-        .name("stderr")
+    let error = gtk::TextTag::builder()
+        .name("error")
         .foreground(ansi::Color::Red.css())
         .build();
-    table.add(&stderr);
+    table.add(&error);
 
     // One tag per style the ANSI parser can produce, named the same way.
     for color in ansi::Color::ALL {
@@ -341,7 +337,6 @@ mod tests {
     fn output(job: &str, line: &str) -> Event {
         Event::Output {
             job_id: job.into(),
-            stream: 0,
             line: line.into(),
         }
     }
@@ -414,5 +409,28 @@ mod tests {
         router.expect(1, "mine");
         router.route(started(1, "j1"));
         assert!(router.route(output("other", "x")).is_empty());
+    }
+
+    #[test]
+    fn stderr_output_is_plain_and_a_start_failure_is_red() {
+        // A text buffer needs GTK, which needs a display; CI has none.
+        if gtk::init().is_err() {
+            eprintln!("skipped: no display");
+            return;
+        }
+        let tagged = |event: Event| {
+            let job = Job::new("t", "c".into(), false);
+            job.apply(&event);
+            !job.log.start_iter().tags().is_empty()
+        };
+        // Nix and just report ordinary progress on stderr.
+        assert!(!tagged(Event::Output {
+            job_id: "j".into(),
+            line: "building the system configuration...".into(),
+        }));
+        assert!(tagged(Event::Failed {
+            request_id: 1,
+            message: "nope".into(),
+        }));
     }
 }
