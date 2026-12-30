@@ -36,7 +36,6 @@ pub enum Event {
     },
     Output {
         job_id: String,
-        stream: u32,
         line: String,
     },
     Finished {
@@ -151,7 +150,6 @@ async fn serve(commands: async_channel::Receiver<Command>, events: async_channel
                 let _ = events
                     .send(Event::Output {
                         job_id: args.job_id().to_string(),
-                        stream: *args.stream(),
                         line: args.line().to_string(),
                     })
                     .await;

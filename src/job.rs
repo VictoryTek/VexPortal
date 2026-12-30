@@ -337,7 +337,6 @@ mod tests {
     fn output(job: &str, line: &str) -> Event {
         Event::Output {
             job_id: job.into(),
-            stream: 0,
             line: line.into(),
         }
     }
@@ -424,10 +423,9 @@ mod tests {
             job.apply(&event);
             !job.log.start_iter().tags().is_empty()
         };
-        // Nix and just report ordinary progress on stderr (stream 1).
+        // Nix and just report ordinary progress on stderr.
         assert!(!tagged(Event::Output {
             job_id: "j".into(),
-            stream: 1,
             line: "building the system configuration...".into(),
         }));
         assert!(tagged(Event::Failed {
